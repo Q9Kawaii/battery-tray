@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -42,17 +43,36 @@ func listDevices() {
 	}
 }
 
+// instanceMutex holds the single-instance mutex for the process lifetime.
+var instanceMutex windows.Handle
+
 // singleInstance returns false when another instance already holds the mutex.
-func singleInstance() bool {
+// With wait set it retries for up to 5 seconds (used right after an update).
+func singleInstance(wait bool) bool {
 	name, _ := syscall.UTF16PtrFromString(`Local\BatteryTray.SingleInstance`)
-	h, err := windows.CreateMutex(nil, false, name)
-	if err == windows.ERROR_ALREADY_EXISTS {
-		if h != 0 {
-			windows.CloseHandle(h)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h, err := windows.CreateMutex(nil, false, name)
+		if err == windows.ERROR_ALREADY_EXISTS {
+			if h != 0 {
+				windows.CloseHandle(h)
+			}
+			if !wait || time.Now().After(deadline) {
+				return false
+			}
+			time.Sleep(250 * time.Millisecond)
+			continue
 		}
-		return false
+		instanceMutex = h
+		return h != 0
 	}
-	return h != 0 // handle intentionally kept for the process lifetime
+}
+
+func releaseInstanceMutex() {
+	if instanceMutex != 0 {
+		windows.CloseHandle(instanceMutex)
+		instanceMutex = 0
+	}
 }
 
 func exePath() string {
@@ -77,14 +97,25 @@ func main() {
 			listDevices()
 			return
 		}
+		if a == "--check-update" {
+			checkUpdateCLI()
+			return
+		}
 		if a == "--version" {
 			attachConsole()
 			fmt.Println(version)
 			return
 		}
 	}
-	if !singleInstance() {
+	updated := false
+	for _, a := range os.Args[1:] {
+		if a == "--updated" {
+			updated = true
+		}
+	}
+	if !singleInstance(updated) {
 		return
 	}
+	removeOldExe()
 	runTray()
 }
