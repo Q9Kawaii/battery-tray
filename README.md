@@ -1,6 +1,6 @@
 # BatteryTray
 
-A small Windows tray app that shows the battery level of your connected Bluetooth devices: headphones, earbuds, keyboards, mice and speakers.
+A small Windows tray app that shows the battery level of your connected wireless devices: headphones, earbuds, keyboards, mice and speakers, over Bluetooth or a supported USB receiver.
 
 Website: https://q9kawaii.github.io/battery-tray/
 
@@ -11,16 +11,17 @@ Website: https://q9kawaii.github.io/battery-tray/
 - Notification when a device drops to 20 percent
 - Starts with Windows (toggle in the tray menu)
 - Single executable, no installer, no admin rights, no network access, no telemetry
-- Refreshes every two minutes and uses negligible CPU and memory
+- Shows connected devices only, refreshes every five minutes and uses negligible CPU and memory
 
 ## Supported devices
 
-BatteryTray reads two sources that Windows exposes:
+BatteryTray reads these sources:
 
 - Classic Bluetooth devices that report battery over the Hands-Free profile (most headphones and earbuds)
 - Bluetooth LE devices with the standard Battery Service (most keyboards and mice)
+- Selected 2.4 GHz USB receivers through the vendor protocol: HyperX Pulsefire Haste 2 Wireless and Haste 2 Core Wireless mice, HyperX Cloud Stinger 2 Wireless and Cloud II Wireless headsets
 
-Devices that use a 2.4 GHz USB receiver are not Bluetooth devices and are usually not supported. If Windows Settings does not show a battery level for a device, BatteryTray cannot show one either.
+Other 2.4 GHz USB receivers use proprietary protocols and are not supported yet; support is added per device. A Bluetooth device appears only while it is connected, and a receiver device only while it is switched on and in range.
 
 ## Install
 
