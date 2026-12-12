@@ -19,7 +19,7 @@ import (
 const (
 	runKeyPath      = `Software\Microsoft\Windows\CurrentVersion\Run`
 	runValueName    = "BatteryTray"
-	refreshInterval = 120 * time.Second
+	refreshInterval = 300 * time.Second
 	lowThreshold    = 20
 	maxDeviceItems  = 8
 )
