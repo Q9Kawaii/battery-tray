@@ -10,7 +10,8 @@ Website: https://q9kawaii.github.io/battery-tray/
 - Hover for a summary, right-click for a per-device list
 - Notification when a device drops to 20 percent
 - Starts with Windows (toggle in the tray menu)
-- Single executable, no installer, no admin rights, no network access, no telemetry
+- Single executable, no installer, no admin rights, no telemetry
+- Check for updates from the tray menu; updates are verified and installed in place
 - Shows connected devices only, refreshes every five minutes and uses negligible CPU and memory
 
 ## Supported devices
@@ -35,6 +36,10 @@ To check what is detected from a terminal:
 ```
 BatteryTray.exe --list
 ```
+
+## Updates
+
+Right-click the tray icon and choose Check for updates. BatteryTray contacts GitHub only at that moment, verifies the download against the published SHA-256 checksum, replaces itself and restarts. It makes no other network connections.
 
 ## Uninstall
 
