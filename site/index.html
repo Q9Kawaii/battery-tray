@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BatteryTray - Bluetooth battery levels in the Windows system tray</title>
-  <meta name="description" content="BatteryTray is a tiny, open source Windows tray app that shows the battery level of your connected Bluetooth devices. Single exe, no installer, no telemetry.">
+  <meta name="description" content="BatteryTray is a tiny, open source Windows tray app that shows the battery level of your connected Bluetooth and wireless devices. Single exe, no installer, no telemetry.">
   <meta name="theme-color" content="#0b0f0d">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
@@ -126,8 +126,8 @@
           <h2>Three steps, then it stays out of your way.</h2>
         </div>
         <ol class="grid steps">
-          <li class="card"><h3>Pair your devices</h3><p>Connect your Bluetooth devices through Windows as you normally would. No extra pairing is needed.</p></li>
-          <li class="card"><h3>BatteryTray reads the levels</h3><p>The app asks Windows for the battery data your devices already report and refreshes it every 2 minutes.</p></li>
+          <li class="card"><h3>Pair your devices</h3><p>Connect your Bluetooth devices through Windows, or plug in a supported USB receiver. No extra pairing is needed.</p></li>
+          <li class="card"><h3>BatteryTray reads the levels</h3><p>The app asks Windows for the battery data your devices already report and refreshes it every 5 minutes. Only connected devices are shown.</p></li>
           <li class="card"><h3>Check the tray</h3><p>Glance at the icon, hover for the full list, or right-click for the menu. You are warned at 20 percent.</p></li>
         </ol>
       </div>
@@ -175,11 +175,11 @@
           </details>
           <details>
             <summary>Why is my wireless mouse or keyboard not listed?</summary>
-            <p>Devices that use a 2.4 GHz USB dongle are not Bluetooth and usually do not expose battery data to Windows, so they are generally not supported. Devices that do not report battery to Windows cannot be read either.</p>
+            <p>Most USB dongle devices use proprietary protocols. BatteryTray currently supports the HyperX Pulsefire Haste 2 Wireless mice and the HyperX Cloud Stinger 2 Wireless and Cloud II Wireless headsets, with more to be added. Bluetooth devices that do not report battery to Windows cannot be read.</p>
           </details>
           <details>
             <summary>How much CPU and memory does it use?</summary>
-            <p>Very little. The app checks devices once every 2 minutes and is idle the rest of the time. The executable is only a few MB.</p>
+            <p>Very little. The app checks devices once every 5 minutes and is idle the rest of the time. The executable is only a few MB.</p>
           </details>
           <details>
             <summary>What about privacy?</summary>
