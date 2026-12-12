@@ -221,7 +221,11 @@ func onReady() {
 	t.noneItem.Disable()
 	systray.AddSeparator()
 	refresh := systray.AddMenuItem("Refresh now", "")
+	checkUpd := systray.AddMenuItem("Check for updates", "")
 	auto := systray.AddMenuItemCheckbox("Start with Windows", "", autostartEnabled())
+	systray.AddSeparator()
+	verItem := systray.AddMenuItem("Version "+strings.TrimPrefix(currentVersion(), "v"), "")
+	verItem.Disable()
 	quit := systray.AddMenuItem("Quit", "")
 
 	// Scanning happens on a worker so the UI thread never blocks on Bluetooth calls.
@@ -254,6 +258,8 @@ func onReady() {
 				request()
 			case <-refresh.ClickedCh:
 				request()
+			case <-checkUpd.ClickedCh:
+				go checkForUpdates()
 			case <-auto.ClickedCh:
 				if auto.Checked() {
 					setAutostart(false)
