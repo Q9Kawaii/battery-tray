@@ -68,6 +68,11 @@ func exePath() string {
 
 func main() {
 	for _, a := range os.Args[1:] {
+		if a == "--debug" {
+			hidDebug = true
+		}
+	}
+	for _, a := range os.Args[1:] {
 		if a == "--list" || a == "-list" {
 			listDevices()
 			return
