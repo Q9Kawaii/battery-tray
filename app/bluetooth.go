@@ -3,6 +3,7 @@
 package main
 
 import (
+	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf16"
@@ -28,6 +29,7 @@ var (
 	pSetupDiGetDeviceInterfaceDtl  = modSetupAPI.NewProc("SetupDiGetDeviceInterfaceDetailW")
 	pSetupDiGetDeviceProperty      = modSetupAPI.NewProc("SetupDiGetDevicePropertyW")
 	pSetupDiDestroyDeviceInfoList  = modSetupAPI.NewProc("SetupDiDestroyDeviceInfoList")
+	pSetupDiGetDeviceInstanceID    = modSetupAPI.NewProc("SetupDiGetDeviceInstanceIdW")
 	pCMGetParent                   = modCfgMgr.NewProc("CM_Get_Parent")
 	pCMGetDevNodePropertyW         = modCfgMgr.NewProc("CM_Get_DevNode_PropertyW")
 	pBluetoothGATTGetServices      = modBTApis.NewProc("BluetoothGATTGetServices")
@@ -65,6 +67,8 @@ type devPropKey struct {
 var (
 	keyBTBattery = devPropKey{windows.GUID{Data1: 0x104EA319, Data2: 0x6EE2, Data3: 0x4701,
 		Data4: [8]byte{0xBD, 0x47, 0x8D, 0xDB, 0xF4, 0x25, 0xBB, 0xE5}}, 2}
+	keyBTConnected = devPropKey{windows.GUID{Data1: 0x83DA6326, Data2: 0x97A6, Data3: 0x4088,
+		Data4: [8]byte{0x94, 0x53, 0xA1, 0x92, 0x3F, 0x57, 0x3B, 0x29}}, 15}
 	keyFriendlyName = devPropKey{windows.GUID{Data1: 0xA45C254E, Data2: 0xDF1C, Data3: 0x4EFD,
 		Data4: [8]byte{0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0}}, 14}
 	keyDeviceDesc = devPropKey{windows.GUID{Data1: 0xA45C254E, Data2: 0xDF1C, Data3: 0x4EFD,
@@ -151,6 +155,82 @@ func propString(h uintptr, d *devInfoData, key *devPropKey) string {
 	return ""
 }
 
+func instanceID(h uintptr, d *devInfoData) string {
+	buf := make([]uint16, 512)
+	r, _, _ := pSetupDiGetDeviceInstanceID.Call(h, uintptr(unsafe.Pointer(d)),
+		uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), 0)
+	if r == 0 {
+		return ""
+	}
+	return windows.UTF16ToString(buf)
+}
+
+var reGUIDBraces = regexp.MustCompile(`\{[^}]*\}`)
+
+func isHex12(t string) bool {
+	if len(t) != 12 {
+		return false
+	}
+	for _, c := range t {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+			return false
+		}
+	}
+	return true
+}
+
+// macFromInstanceID extracts the last 12-hex-digit token from an instance ID.
+func macFromInstanceID(id string) string {
+	id = reGUIDBraces.ReplaceAllString(id, " ")
+	toks := strings.FieldsFunc(id, func(r rune) bool {
+		return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z')
+	})
+	for i := len(toks) - 1; i >= 0; i-- {
+		if isHex12(toks[i]) {
+			return strings.ToUpper(toks[i])
+		}
+	}
+	return ""
+}
+
+// connectedMap maps MAC -> connected for all present Bluetooth parent device nodes.
+func connectedMap() map[string]bool {
+	out := map[string]bool{}
+	h, ok := getClassDevs(nil, digcfPresent|digcfAllClasses)
+	if !ok {
+		return out
+	}
+	defer destroyList(h)
+	for i := uint32(0); ; i++ {
+		d := devInfoData{Size: uint32(unsafe.Sizeof(devInfoData{}))}
+		r, _, _ := pSetupDiEnumDeviceInfo.Call(h, uintptr(i), uintptr(unsafe.Pointer(&d)))
+		if r == 0 {
+			break
+		}
+		id := strings.ToUpper(instanceID(h, &d))
+		if !strings.HasPrefix(id, `BTHENUM\DEV_`) && !strings.HasPrefix(id, `BTHLE\DEV_`) {
+			continue
+		}
+		p := strings.Index(id, "DEV_") + 4
+		if len(id) < p+12 {
+			continue
+		}
+		mac := id[p : p+12]
+		b := propBytes(h, &d, &keyBTConnected, 8)
+		if len(b) >= 1 && b[0] != 0 {
+			out[mac] = true
+		} else if _, seen := out[mac]; !seen {
+			out[mac] = false
+		}
+	}
+	return out
+}
+
+func isConnected(conn map[string]bool, id string) bool {
+	mac := macFromInstanceID(id)
+	return mac != "" && conn[mac]
+}
+
 // nodeName reads a friendly name for a devnode by its instance handle.
 func nodeName(devInst uint32) string {
 	for _, key := range []*devPropKey{&keyFriendlyName, &keyDeviceDesc} {
@@ -185,7 +265,7 @@ func cleanName(n string) string {
 }
 
 // classicDevices finds devices exposing the Bluetooth battery PnP property.
-func classicDevices() []Device {
+func classicDevices(conn map[string]bool) []Device {
 	h, ok := getClassDevs(nil, digcfPresent|digcfAllClasses)
 	if !ok {
 		return nil
@@ -201,6 +281,9 @@ func classicDevices() []Device {
 		}
 		b := propBytes(h, &d, &keyBTBattery, 8)
 		if len(b) < 1 || b[0] > 100 {
+			continue
+		}
+		if !isConnected(conn, instanceID(h, &d)) {
 			continue
 		}
 		name := propString(h, &d, &keyFriendlyName)
@@ -269,7 +352,7 @@ func readGattBattery(path *uint16) (int, bool) {
 }
 
 // gattDevices finds Bluetooth LE devices exposing the GATT Battery Service.
-func gattDevices() []Device {
+func gattDevices(conn map[string]bool) []Device {
 	guid := guidBatteryService
 	h, ok := getClassDevs(&guid, digcfPresent|digcfDeviceInterface)
 	if !ok {
@@ -302,6 +385,9 @@ func gattDevices() []Device {
 		r, _, _ = pSetupDiGetDeviceInterfaceDtl.Call(h, uintptr(unsafe.Pointer(&ifd)),
 			uintptr(unsafe.Pointer(&raw[0])), uintptr(need), 0, uintptr(unsafe.Pointer(&dev)))
 		if r == 0 {
+			continue
+		}
+		if !isConnected(conn, instanceID(h, &dev)) {
 			continue
 		}
 		path := (*uint16)(unsafe.Pointer(&raw[4]))
@@ -339,7 +425,15 @@ func safely(f func() []Device) (res []Device) {
 func Scan() []Device {
 	seen := map[string]bool{}
 	var all []Device
-	for _, d := range append(safely(classicDevices), safely(gattDevices)...) {
+	var conn map[string]bool
+	func() {
+		defer func() { recover() }()
+		conn = connectedMap()
+	}()
+	all0 := append(safely(func() []Device { return classicDevices(conn) }),
+		safely(func() []Device { return gattDevices(conn) })...)
+	all0 = append(all0, safely(hidDevices)...)
+	for _, d := range all0 {
 		k := strings.ToLower(d.Name)
 		if seen[k] {
 			continue
